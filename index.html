@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tienda Automatizada Express</title>
+    <style>
+        body { font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; margin: 0; padding: 0; background-color: #f8f9fa; color: #333; }
+        header { display: flex; justify-content: space-between; align-items: center; background: #1a1a1a; color: white; padding: 15px 5%; box-shadow: 0 2px 5px rgba(0,0,0,0.1); }
+        header h1 { margin: 0; font-size: 24px; }
+        .cart-status { background: #28a745; padding: 8px 15px; border-radius: 20px; font-weight: bold; }
+        .main-content { max-width: 1200px; margin: 30px auto; padding: 0 20px; display: grid; grid-template-columns: 2fr 1fr; gap: 30px; }
+        @media (max-width: 768px) { .main-content { grid-template-columns: 1fr; } }
+        .products-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 20px; }
+        .product-card { background: white; border: 1px solid #e2e8f0; padding: 20px; border-radius: 12px; text-align: center; box-shadow: 0 4px 6px rgba(0,0,0,0.02); transition: transform 0.2s; }
+        .product-card:hover { transform: translateY(-5px); }
+        .product-card img { max-width: 100%; height: 180px; object-fit: contain; margin-bottom: 15px; border-radius: 8px; }
+        .product-card h3 { font-size: 16px; margin: 10px 0; height: 40px; overflow: hidden; }
+        .price { font-size: 20px; color: #1a1a1a; font-weight: bold; margin: 10px 0; }
+        .btn { background: #007bff; color: white; border: none; padding: 12px; cursor: pointer; border-radius: 6px; width: 100%; font-size: 15px; font-weight: bold; transition: background 0.2s; }
+        .btn:hover { background: #0056b3; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .sidebar { display: flex; flex-direction: column; gap: 20px; }
+        .panel { background: white; padding: 20px; border-radius: 12px; border: 1px solid #e2e8f0; box-shadow: 0 4px 6px rgba(0,0,0,0.02); }
+        .panel h2 { margin-top: 0; font-size: 18px; border-bottom: 2px solid #f1f5f9; padding-bottom: 10px; }
+        input { width: 100%; padding: 10px; margin: 8px 0; box-sizing: border-box; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 14px; }
+        input:focus { border-color: #007bff; outline: none; }
+        .profit-badge { background: #e2fbe8; color: #155724; padding: 10px; border-radius: 6px; margin-top: 15px; font-size: 14px; border: 1px solid #c3e6cb; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1>EcoShop Express</h1>
+    <div class="cart-status">Cesta: <span id="cart-count">0</span> art.</div>
+</header>
+
+<div class="main-content">
+    <div>
+        <h2 style="margin-top:0;">Productos de Alta Rotación en Internet</h2>
+        <div class="products-grid" id="products-container"></div>
+    </div>
+
+    <div class="sidebar">
+        <!-- FORMULARIO PERFIL CLIENTE -->
+        <div class="panel">
+            <h2>1. Perfil y Datos de Envío</h2>
+            <form id="profile-form">
+                <input type="text" id="name" placeholder="Nombre y Apellidos" required>
+                <input type="email" id="email" placeholder="Correo Electrónico" required>
+                <input type="text" id="address" placeholder="Dirección de Domicilio Completa" required>
+                <input type="text" id="city" placeholder="Ciudad / Región" required>
+                <input type="text" id="zip" placeholder="Código Postal" required>
+                <input type="text" id="phone" placeholder="Teléfono de Contacto" required>
+            </form>
+        </div>
+
+        <!-- RESUMEN Y CONFIGURACIÓN BANCARIA -->
+        <div class="panel">
+            <h2>2. Resumen de Pedido</h2>
+            <div id="cart-details">La cesta está vacía.</div>
+            <button class="btn btn-success" style="margin-top: 15px;" onclick="procesarPago()">Proceder al Pago Seguro</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Lista de productos con precios BASE reales de proveedores
+    const productosBase = [
+        { id: 1, name: "Mini Purificador de Aire Portátil (Filtro HEPA)", basePrice: 24.00, img: "https://unsplash.com" },
+        { id: 2, name: "Mochila Hielera Térmica Impermeable Pro", basePrice: 18.50, img: "https://unsplash.com" },
+        { id: 3, name: "Afeitadora Corporal Eléctrica 5 en 1", basePrice: 15.00, img: "https://unsplash.com" },
+        { id: 4, name: "Estación de Carga Magnética Inalámbrica 3 en 1", basePrice: 22.00, img: "https://unsplash.com" }
+    ];
+
+    // Regla de Negocio: Margen del 25% asignado a tu ganancia
+    const margenGanancia = 0.25;
+    const listaProductos = productosBase.map(prod => {
+        let gananciaCalculada = prod.basePrice * margenGanancia;
+        return {
+            ...prod,
+            precioVenta: prod.basePrice + gananciaCalculada,
+            gananciaLimpia: gananciaCalculada
+        };
+    });
+
+    let cesta = [];
+
+    // Renderizar los productos corregidos en la interfaz
+    const contenedor = document.getElementById('products-container');
+    listaProductos.forEach(p => {
+        contenedor.innerHTML += `
+            <div class="product-card">
+                <img src="${p.img}" alt="${p.name}">
+                <h3>${p.name}</h3>
+                <div class="price">$${p.precioVenta.toFixed(2)}</div>
+                <button class="btn" onclick="agregarACesta(${p.id})">Agregar a la cesta</button>
+            </div>
+        `;
+    });
+
+    function agregarACesta(id) {
+        const producto = listaProductos.find(p => p.id === id);
+        cesta.push(producto);
+        document.getElementById('cart-count').innerText = cesta.length;
+        actualizarResumenCesta();
+    }
+
+    function actualizarResumenCesta() {
+        const detalles = document.getElementById('cart-details');
+        if(cesta.length === 0) {
+            detalles.innerHTML = "La cesta está vacía.";
+            return;
+        }
+        
+        let totalComprador = cesta.reduce((sum, p) => sum + p.precioVenta, 0);
+        let totalGananciaTuya = cesta.reduce((sum, p) => sum + p.gananciaLimpia, 0);
+
+        detalles.innerHTML = `
+            <ul style="padding-left:20px; margin:0 0 15px 0; font-size:14px;">
+                ${cesta.map(p => `<li>${p.name} ($${p.precioVenta.toFixed(2)})</li>`).join('')}
+            </ul>
+            <div style="font-size: 16px; margin-bottom: 5px;"><strong>Total del Cliente: $${totalComprador.toFixed(2)}</strong></div>
+            <div class="profit-badge">
+                <strong>📈 Tu ganancia neta (25%):</strong> $${totalGananciaTuya.toFixed(2)}<br>
+                <small style="color:#555;">Monto que se derivará automáticamente a tu cuenta bancaria vinculada.</small>
+            </div>
+        `;
+    }
+
+    function procesarPago() {
+        const formulario = document.getElementById('profile-form');
+        if (!formulario.checkValidity()) {
+            alert("⚠️ Por favor, rellena todos los campos del Perfil de Envío para asegurar la entrega a domicilio.");
+            return;
+        }
+        if (cesta.length === 0) {
+            alert("⚠️ Tu cesta está vacía. Añade al menos un producto para comprar.");
+            return;
+        }
+        
+        alert("🎉 ¡Simulación de Compra Exitosa!\n\n1. Los datos de envío han sido registrados.\n2. El coste base se envió al proveedor para el despacho a domicilio.\n3. Tu ganancia del 25% ha sido procesada hacia tu banco.");
+    }
+</script>
+
+</body>
+</html>
